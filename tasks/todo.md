@@ -20,27 +20,28 @@
 - Verify: `npm test -- routes`
 - Files: src/app/api/*/route.ts, src/lib/http.ts, tests
 
-### Checkpoint A
-- [ ] `npm run check` passes
-- [ ] Routes answer with mocked Sarvam
+### Checkpoint A (done)
+- [x] `npm run check` passes
+- [x] Routes answer with mocked Sarvam
 
 ## Task 5: Gate and persona management
 - Acceptance: first run asks for tester code and shows the privacy notice; persona list, create, edit, delete; two starter templates.
 - Verify: browser check at mobile size
 - Files: src/app/page.tsx, src/components/*, src/lib/storage.ts
 
-## Task 6: Talk screen (text) and crisis card
-- Acceptance: text turn end to end; reply shown; crisis card with call buttons; continue button leaves support mode.
+## Task 6: Talk screen and crisis card (done; now voice-first, see Task 7)
+- Acceptance: turn end to end; reply shown; crisis card with call buttons; continue button leaves support mode.
 - Verify: browser check with mocked API
 - Files: src/app/talk/[id]/page.tsx, src/components/*
 
-## Task 7: Voice in and out
-- Acceptance: tap to record (max 30 s), transcribe, reply, play speech; works in iOS Safari (audio unlock); mic denied shows a clear message.
+## Task 7: Voice agent (changed 2026-12-13: the user asked for a voice agent)
+- Acceptance: one tap starts a hands-free call; silence detection ends each turn; reply plays aloud and listening resumes; talking over the persona interrupts it; typing shows only when the mic is blocked or missing; leaving the screen or app ends the call and turns the mic off; works in iOS Safari (audio unlock).
 - Verify: browser check; phone check by the user
 - Files: src/components/*, src/lib/audio.ts
 
 ### Checkpoint B
-- [ ] End-to-end flow works in a mobile browser
+- [x] End-to-end flow works in a 390 px browser with a fake mic and mocked API
+- [ ] Real phones (iOS Safari, Android Chrome) with real Sarvam keys: silence thresholds, echo during barge-in, speaker volume on iOS while the mic is open
 
 ## Task 8: Review, docs, commit
 - Acceptance: review findings fixed or reported; README with setup; atomic commits.
