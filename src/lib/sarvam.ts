@@ -33,22 +33,37 @@ async function call(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Pr
   // 402 = insufficient_quota_error, 429 = rate limit (docs: pricing#rate-limits).
   if (res.status === 402) throw new SarvamError("CREDITS_EXHAUSTED", 402);
   if (res.status === 429) throw new SarvamError("RATE_LIMITED", 429);
-  if (!res.ok) throw new SarvamError("UPSTREAM_ERROR", res.status);
+  if (!res.ok) {
+    // Sarvam's error code and message say why (bad audio format, bad field). They describe the
+    // request, not what the user said, so they are safe to log.
+    const body = await res.json().catch(() => null);
+    console.warn("sarvam error:", path, res.status, body?.error?.code ?? "", String(body?.error?.message ?? "").slice(0, 300));
+    throw new SarvamError("UPSTREAM_ERROR", res.status);
+  }
   return res.json();
 }
 
-const SttResponse = z.object({ transcript: z.string(), language_code: z.string().nullable() });
+// language_code is missing, not null, when Sarvam hears no speech.
+const SttResponse = z.object({ transcript: z.string(), language_code: z.string().nullish() });
 
 // POST /speech-to-text, model saaras:v4 auto-detects the language. REST limit: 30 s of audio.
 export async function transcribe(audio: Blob, filename: string) {
   const form = new FormData();
-  form.append("file", audio, filename);
+  // Sarvam matches the type exactly and rejects "audio/webm;codecs=opus", which Chrome records.
+  // Send the bare type ("audio/webm"), which it accepts.
+  form.append("file", new Blob([audio], { type: audio.type.split(";")[0].trim() }), filename);
   form.append("model", "saaras:v4");
   form.append("mode", "transcribe");
   form.append("language_code", "unknown");
-  const parsed = SttResponse.safeParse(await call("/speech-to-text", { method: "POST", body: form }));
-  if (!parsed.success) throw new SarvamError("UPSTREAM_ERROR");
-  return { text: parsed.data.transcript.trim(), languageCode: parsed.data.language_code };
+  const raw = await call("/speech-to-text", { method: "POST", body: form });
+  const parsed = SttResponse.safeParse(raw);
+  if (!parsed.success) {
+    // Field names and types only: the values can contain what the user said.
+    const shape = raw && typeof raw === "object" ? Object.entries(raw).map(([k, v]) => `${k}:${v === null ? "null" : typeof v}`) : [typeof raw];
+    console.warn("sarvam stt: unexpected response shape", shape.join(", "));
+    throw new SarvamError("UPSTREAM_ERROR");
+  }
+  return { text: parsed.data.transcript.trim(), languageCode: parsed.data.language_code ?? null };
 }
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
