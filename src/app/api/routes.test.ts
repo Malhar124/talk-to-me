@@ -11,7 +11,6 @@ const replies = await import("./replies/route");
 const transcriptions = await import("./transcriptions/route");
 const speech = await import("./speech/route");
 
-const CODE = "test-code-123";
 let ip = 0;
 
 function post(path: string, body: BodyInit, headers: Record<string, string> = {}) {
@@ -19,7 +18,7 @@ function post(path: string, body: BodyInit, headers: Record<string, string> = {}
   return new Request(`http://localhost${path}`, {
     method: "POST",
     body,
-    headers: { "x-access-code": CODE, "x-forwarded-for": `10.0.0.${ip}`, ...headers },
+    headers: { "x-forwarded-for": `10.0.0.${ip}`, ...headers },
   });
 }
 
@@ -39,25 +38,16 @@ const replyBody = JSON.stringify({ persona, history: [], text: "hello", supportM
 
 beforeEach(() => {
   vi.mocked(sarvam.chat).mockReset();
-  process.env.TESTER_ACCESS_CODE = CODE;
 });
 
-describe("access gate", () => {
-  it("rejects a missing access code", async () => {
-    const res = await replies.POST(post("/api/replies", replyBody, { "x-access-code": "" }));
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: { code: "UNAUTHORIZED", message: expect.any(String) } });
-  });
-
-  it("rejects a wrong access code", async () => {
-    const res = await replies.POST(post("/api/replies", replyBody, { "x-access-code": "nope" }));
-    expect(res.status).toBe(401);
-  });
-
-  it("fails closed when the server has no access code configured", async () => {
+describe("request guard", () => {
+  it("needs no access code: the tester code was removed on 2026-12-13", async () => {
     delete process.env.TESTER_ACCESS_CODE;
+    vi.mocked(sarvam.chat).mockImplementation(async (_m, o) =>
+      o.jsonSchema ? JSON.stringify({ risk: "none", intent: "banter", emotion: "calm", language: "en-IN" }) : "Hi.",
+    );
     const res = await replies.POST(post("/api/replies", replyBody));
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(200);
   });
 
   it("rate limits one IP after 40 requests a minute", async () => {
@@ -65,7 +55,7 @@ describe("access gate", () => {
       new Request("http://localhost/api/replies", {
         method: "POST",
         body: "{}",
-        headers: { "x-access-code": CODE, "x-forwarded-for": "10.9.9.9" },
+        headers: { "x-forwarded-for": "10.9.9.9" },
       });
     for (let i = 0; i < 40; i++) await replies.POST(make());
     const res = await replies.POST(make());
@@ -91,7 +81,7 @@ describe("POST /api/replies", () => {
     const req = new Request("http://localhost/api/replies", {
       method: "POST",
       body: stream,
-      headers: { "x-access-code": CODE, "x-forwarded-for": "10.7.7.7" },
+      headers: { "x-forwarded-for": "10.7.7.7" },
       duplex: "half",
     } as RequestInit);
     const res = await replies.POST(req);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pickMimeType } from "./audio";
-import { checkCode } from "./client";
+import { getReply } from "./client";
 import { PersonaSchema } from "./schemas";
 import { parsePersonas } from "./storage";
 import { TEMPLATES, newPersona } from "./templates";
@@ -41,27 +41,25 @@ describe("pickMimeType", () => {
   });
 });
 
-describe("checkCode", () => {
-  const reply = (status: number) => vi.fn(async () => Response.json({ error: { code: "X", message: "m" } }, { status }));
+describe("API client", () => {
+  const persona = newPersona({ name: "Boss" });
+  const body = { persona, history: [], text: "hi", supportMode: false };
   afterEach(() => vi.unstubAllGlobals());
 
-  it("accepts a code when the route gets past the gate (400 on the empty body)", async () => {
-    vi.stubGlobal("fetch", reply(400));
-    await expect(checkCode("good")).resolves.toBe(true);
+  it("sends no access code header", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ reply: "ok" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await getReply(body);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has("x-access-code")).toBe(false);
   });
 
-  it("rejects a code the gate refuses", async () => {
-    vi.stubGlobal("fetch", reply(401));
-    await expect(checkCode("bad")).resolves.toBe(false);
-  });
-
-  it("reports other failures instead of guessing", async () => {
-    vi.stubGlobal("fetch", reply(429));
-    await expect(checkCode("any")).rejects.toMatchObject({ status: 429, code: "X" });
+  it("passes on the server's error code and message", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { code: "CREDITS_EXHAUSTED", message: "Out of credits." } }, { status: 503 })));
+    await expect(getReply(body)).rejects.toMatchObject({ code: "CREDITS_EXHAUSTED", message: "Out of credits.", status: 503 });
   });
 
   it("maps a network failure to OFFLINE", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(checkCode("any")).rejects.toMatchObject({ code: "OFFLINE", status: 0 });
+    await expect(getReply(body)).rejects.toMatchObject({ code: "OFFLINE", status: 0 });
   });
 });

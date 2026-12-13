@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Gated } from "@/components/Gated";
+import { Welcome } from "@/components/Welcome";
 import { PersonaForm } from "@/components/PersonaForm";
 
 // PersonaForm reads the URL id with useParams, so it needs a Suspense boundary under
@@ -7,9 +7,9 @@ import { PersonaForm } from "@/components/PersonaForm";
 export default function PersonaPage() {
   return (
     <Suspense>
-      <Gated>
+      <Welcome>
         <PersonaForm />
-      </Gated>
+      </Welcome>
     </Suspense>
   );
 }

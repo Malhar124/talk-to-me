@@ -31,7 +31,8 @@ The app never contacts other people or authorities.
    persona language.
 5. Each risk level in the ladder produces the behaviour in the table.
 6. Explicit self-harm phrases trigger the support mode even when the model classifier fails.
-7. The Sarvam key never reaches the browser. API routes reject calls without the tester code.
+7. The Sarvam key never reaches the browser. API routes have no access control (tester code removed
+   on 2026-12-13 at the user's request); a per-IP rate limit caps use. Add logins before a public URL.
 8. Works in Safari on iOS and Chrome on Android.
 
 ## Tech stack

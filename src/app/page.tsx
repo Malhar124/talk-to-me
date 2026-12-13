@@ -1,10 +1,10 @@
-import { Gated } from "@/components/Gated";
+import { Welcome } from "@/components/Welcome";
 import { PersonaList } from "@/components/PersonaList";
 
 export default function HomePage() {
   return (
-    <Gated>
+    <Welcome>
       <PersonaList />
-    </Gated>
+    </Welcome>
   );
 }

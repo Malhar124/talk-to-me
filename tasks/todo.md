@@ -16,7 +16,7 @@
 - Files: src/lib/schemas.ts, src/lib/prompts.ts, src/lib/sarvam.ts, tests
 
 ## Task 4: API routes
-- Acceptance: three routes with access code check, rate limit, validation, generic errors; classifier failure path returns a safe reply.
+- Acceptance: three routes with rate limit, validation, generic errors (access code removed 2026-12-13); classifier failure path returns a safe reply.
 - Verify: `npm test -- routes`
 - Files: src/app/api/*/route.ts, src/lib/http.ts, tests
 
@@ -24,8 +24,8 @@
 - [x] `npm run check` passes
 - [x] Routes answer with mocked Sarvam
 
-## Task 5: Gate and persona management
-- Acceptance: first run asks for tester code and shows the privacy notice; persona list, create, edit, delete; two starter templates.
+## Task 5: Welcome notice and persona management
+- Acceptance: first run shows the privacy notice (no tester code since 2026-12-13); persona list, create, edit, delete; two starter templates.
 - Verify: browser check at mobile size
 - Files: src/app/page.tsx, src/components/*, src/lib/storage.ts
 

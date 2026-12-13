@@ -15,12 +15,12 @@ Spec: `../SPEC.md`. Tasks: `todo.md`.
 - The persona prompt gets the classifier intent and emotion. This is the "better intent" feature.
 - Persona text is user input. It goes only into the persona prompt, never into the classifier.
 - Personas in `localStorage`, chat in memory. The server stores nothing.
-- Tester gate: shared code in env `TESTER_ACCESS_CODE`, sent as header `x-access-code`.
+- No tester gate (removed 2026-12-13 at the user's request). A one-time welcome notice covers privacy and the helpline.
 
 ## API contract
 
 All errors: `{ "error": { "code": string, "message": string } }`.
-Codes: 400 bad input, 401 bad code, 413 too large, 429 rate limit, 502 upstream failure, 500 config.
+Codes: 400 bad input, 413 too large, 429 rate limit, 502 upstream failure, 503 credits used up, 500 config.
 
 | Route | Request | Response 200 |
 |---|---|---|
@@ -43,5 +43,5 @@ Codes: 400 bad input, 401 bad code, 413 too large, 429 rate limit, 502 upstream 
 | Keyword false positive | Low | Card is gentle; user can continue with one tap |
 | iOS blocks audio playback after async work | Med | Unlock one reused `<audio>` element during the tap |
 | Free credits run out | Med | Short replies (max ~300 chars), clear 402 message in UI |
-| Leaked tester code drains credits | Med | Rate limit per IP, rotate the code in env |
+| Anyone with the URL can spend credits (no access control) | Med | Run locally or share the URL privately; per-IP rate limit; add logins before a public URL |
 | In-memory rate limit is per instance | Low | Marked `shortcut:`; move to a shared store before a wider launch |

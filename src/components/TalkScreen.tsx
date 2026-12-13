@@ -7,7 +7,7 @@ import { openMic, playAudio, recordTurn, unlockAudio, type Mic } from "@/lib/aud
 import { ApiError, getReply, getSpeech, transcribeAudio } from "@/lib/client";
 import { offlineSupportReply } from "@/lib/prompts";
 import type { Persona } from "@/lib/schemas";
-import { setAccessCode, useAccessCode, usePersonas } from "@/lib/storage";
+import { usePersonas } from "@/lib/storage";
 import type { TurnResult } from "@/lib/turn";
 import { Avatar, type AvatarState } from "./Avatar";
 import { Captions, type Line } from "./Captions";
@@ -18,10 +18,9 @@ import { NotFound } from "./NotFound";
 export function TalkScreen() {
   const { id } = useParams<{ id: string }>();
   const personas = usePersonas();
-  const code = useAccessCode();
-  if (!personas || !code) return null;
+  if (!personas) return null;
   const persona = personas.find((p) => p.id === id);
-  return persona ? <Call key={persona.id} persona={persona} code={code} /> : <NotFound />;
+  return persona ? <Call key={persona.id} persona={persona} /> : <NotFound />;
 }
 
 type Status = "off" | "listening" | "hearing" | "thinking" | "speaking";
@@ -46,7 +45,7 @@ function micError(err: unknown) {
   return "Could not start the microphone. You can type below instead.";
 }
 
-function Call({ persona, code }: { persona: Persona; code: string }) {
+function Call({ persona }: { persona: Persona }) {
   // The conversation lives in memory only. It is gone when the user leaves this screen.
   const [lines, setLines] = useState<Line[]>([]);
   const [status, setStatus] = useState<Status>("off");
@@ -108,7 +107,6 @@ function Call({ persona, code }: { persona: Persona; code: string }) {
   }, [lines]);
 
   function fail(err: unknown) {
-    if (err instanceof ApiError && err.status === 401) return setAccessCode(null); // code changed: back to the gate
     setNotice(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
   }
 
@@ -120,10 +118,8 @@ function Call({ persona, code }: { persona: Persona; code: string }) {
     try {
       clip = await getSpeech(
         { text: result.reply, language: result.language, voice: v.voice, pace: v.pace, pitch: v.pitch },
-        code,
       );
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return setAccessCode(null);
+    } catch {
       if (alive.current) setNotice("The voice reply failed. You can read it above.");
       return;
     }
@@ -145,7 +141,7 @@ function Call({ persona, code }: { persona: Persona; code: string }) {
 
     let result: TurnResult;
     try {
-      result = await getReply({ persona, history, text, languageHint, supportMode: supportRef.current }, code);
+      result = await getReply({ persona, history, text, languageHint, supportMode: supportRef.current });
     } catch (err) {
       if (!alive.current) return false;
       fail(err);
@@ -197,7 +193,7 @@ function Call({ persona, code }: { persona: Persona; code: string }) {
       setStatus("thinking");
       let heard: Awaited<ReturnType<typeof transcribeAudio>>;
       try {
-        heard = await transcribeAudio(clip, code);
+        heard = await transcribeAudio(clip);
       } catch (err) {
         if (stop.signal.aborted) return;
         endCall();

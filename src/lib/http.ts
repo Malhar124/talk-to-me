@@ -1,12 +1,9 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { SarvamError } from "./sarvam";
 
 // One error shape for every route: { error: { code, message } }.
 export function apiError(status: number, code: string, message: string) {
   return Response.json({ error: { code, message } }, { status });
 }
-
-const sha = (s: string) => createHash("sha256").update(s).digest();
 
 // shortcut: in-memory, per server instance, keyed on the platform-set x-forwarded-for.
 // Spend is capped anyway by prepaid Sarvam credits. Move to a shared store before a wider launch.
@@ -30,18 +27,11 @@ function rateLimited(ip: string, now = Date.now()) {
 }
 
 // Returns an error Response to send, or null when the request may proceed.
+// shortcut: no access control (the user removed the tester code on 2026-12-13), so anyone with
+// the URL can spend Sarvam credits up to this rate limit. Add logins before sharing a public URL.
 export function guard(req: Request): Response | null {
-  const expected = process.env.TESTER_ACCESS_CODE;
-  if (!expected) return apiError(500, "CONFIG_ERROR", "Server is not configured.");
-
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
   if (rateLimited(ip)) return apiError(429, "RATE_LIMITED", "Too many requests. Wait a minute and try again.");
-
-  // Hash both sides so lengths match and the compare runs in constant time.
-  const given = req.headers.get("x-access-code") ?? "";
-  if (!timingSafeEqual(sha(given), sha(expected))) {
-    return apiError(401, "UNAUTHORIZED", "Wrong or missing tester code.");
-  }
   return null;
 }
 

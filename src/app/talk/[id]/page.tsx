@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Gated } from "@/components/Gated";
+import { Welcome } from "@/components/Welcome";
 import { TalkScreen } from "@/components/TalkScreen";
 
 // TalkScreen reads the URL id with useParams, so it needs a Suspense boundary under
@@ -7,9 +7,9 @@ import { TalkScreen } from "@/components/TalkScreen";
 export default function TalkPage() {
   return (
     <Suspense>
-      <Gated>
+      <Welcome>
         <TalkScreen />
-      </Gated>
+      </Welcome>
     </Suspense>
   );
 }

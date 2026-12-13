@@ -12,10 +12,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init: RequestInit, code: string) {
+async function request(path: string, init: RequestInit) {
   let res: Response;
   try {
-    res = await fetch(path, { ...init, headers: { ...init.headers, "x-access-code": code } });
+    res = await fetch(path, init);
   } catch {
     throw new ApiError("OFFLINE", "No connection. Check your internet and try again.", 0);
   }
@@ -37,29 +37,16 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
-// Checks a tester code without a paid model call: the route checks the code before it reads
-// the body, so an empty body gives 400 for a good code and 401 for a bad one.
-export async function checkCode(code: string): Promise<boolean> {
-  try {
-    await request("/api/replies", json({}), code);
-    return true;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 400) return true;
-    if (err instanceof ApiError && err.status === 401) return false;
-    throw err;
-  }
-}
-
-export async function transcribeAudio(audio: Blob, code: string): Promise<{ text: string; languageCode: string | null }> {
+export async function transcribeAudio(audio: Blob): Promise<{ text: string; languageCode: string | null }> {
   const form = new FormData();
   form.append("audio", audio, "speech");
-  return (await request("/api/transcriptions", { method: "POST", body: form }, code)).json();
+  return (await request("/api/transcriptions", { method: "POST", body: form })).json();
 }
 
-export async function getReply(body: ReplyRequest, code: string): Promise<TurnResult> {
-  return (await request("/api/replies", json(body), code)).json();
+export async function getReply(body: ReplyRequest): Promise<TurnResult> {
+  return (await request("/api/replies", json(body))).json();
 }
 
-export async function getSpeech(body: SpeechRequest, code: string): Promise<Blob> {
-  return (await request("/api/speech", json(body), code)).blob();
+export async function getSpeech(body: SpeechRequest): Promise<Blob> {
+  return (await request("/api/speech", json(body))).blob();
 }

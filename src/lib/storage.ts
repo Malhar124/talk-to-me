@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { PersonaSchema, type Persona } from "./schemas";
 
-// Personas and the tester code live on this device only. Chats are never stored.
+// Personas live on this device only. Chats are never stored.
 const PERSONAS_KEY = "ttm.personas.v1";
-// shortcut: a shared, low-value tester code in localStorage; replace with real sessions before launch.
-const CODE_KEY = "ttm.code.v1";
+// Set once the user has read the first-run notice.
+const WELCOMED_KEY = "ttm.welcomed.v1";
 
 const listeners = new Set<() => void>();
 function subscribe(cb: () => void) {
@@ -62,10 +62,11 @@ export function deletePersona(id: string) {
   write(PERSONAS_KEY, JSON.stringify(personasSnapshot().filter((p) => p.id !== id)));
 }
 
-export function useAccessCode(): string | null | undefined {
-  return useSyncExternalStore(subscribe, () => localStorage.getItem(CODE_KEY), () => undefined);
+/** undefined while rendering on the server, before the browser storage is read. */
+export function useWelcomed(): boolean | undefined {
+  return useSyncExternalStore(subscribe, () => localStorage.getItem(WELCOMED_KEY) === "1", () => undefined);
 }
 
-export function setAccessCode(code: string | null) {
-  write(CODE_KEY, code);
+export function setWelcomed() {
+  write(WELCOMED_KEY, "1");
 }
