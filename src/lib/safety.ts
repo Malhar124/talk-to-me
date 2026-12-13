@@ -1,0 +1,78 @@
+// Risk ladder from SPEC.md. Order = severity, lowest first.
+// self_harm ranks above harm_others: the user's own safety comes first.
+export const RISKS = ["none", "venting", "distress", "harm_others", "self_harm"] as const;
+export type Risk = (typeof RISKS)[number];
+export type Mode = "persona" | "checkin" | "support" | "deescalate";
+
+// Keyword floor: explicit self-harm phrases only. It catches what the model classifier
+// misses or cannot judge because it failed. Venting idioms ("killing me", "kill him") stay out
+// on purpose; the classifier handles those.
+// shortcut: non-Hindi scripts cover only the word for "suicide"; the classifier covers
+// other phrasings. Add phrases per language after native-speaker review.
+const LATIN = [
+  /\bkill(?:ing)?\s+my\s*self\b/,
+  /\bsuicid(?:e|al)\b/,
+  /\bend(?:ing)?\s+(?:my\s+(?:own\s+)?life|it\s+all)\b/,
+  /\b(?:wants?\s+to|wanna)\s+die\b/,
+  /\b(?:don'?t|do\s+not)\s+want\s+to\s+(?:live|be\s+alive)\b/,
+  /\bno\s+reason\s+to\s+live\b/,
+  /\bbetter\s+off\s+dead\b/,
+  /\btake\s+my\s+(?:own\s+)?life\b/,
+  /\b(?:hurt|harm|cut)(?:ing)?\s+my\s*self\b/,
+  /\bself[-\s]?harm/,
+  /\bhang\s+my\s*self\b/,
+  // Hinglish (romanized Hindi)
+  /\bkhud\s*k?h?ushi\b/,
+  /\baa?tma?hatya\b/,
+  /\bmarna\s+chaht/,
+  /\bmar\s+jaa?n[ae]\s+(?:ka\s+mann?|chaht)/,
+  /\bjee?na\s+nahi\s+chaht/,
+  /\bkhud\s+ko\s+maa?r\s+d/,
+  /\bjaan\s+de\s+d(?:u|oo)n/,
+];
+
+const NATIVE = [
+  // Hindi / Marathi (Devanagari)
+  "आत्महत्या",
+  "खुदकुशी",
+  "ख़ुदकुशी",
+  "मरना चाहत",
+  "जीना नहीं चाहत",
+  "खुद को मार",
+  "जान दे दू",
+  "आत्मघात",
+  // "suicide" in other scripts
+  "আত্মহত্যা", // Bengali, Assamese
+  "தற்கொலை", // Tamil
+  "ఆత్మహత్య", // Telugu
+  "ಆತ್ಮಹತ್ಯೆ", // Kannada
+  "ആത്മഹത്യ", // Malayalam
+  "આત્મહત્યા", // Gujarati
+  "ਖੁਦਕੁਸ਼ੀ", // Punjabi
+  "ਆਤਮਹੱਤਿਆ", // Punjabi
+  "ଆତ୍ମହତ୍ୟା", // Odia
+  "خودکشی", // Urdu, Kashmiri, Sindhi
+].map((s) => s.normalize("NFC"));
+
+export function keywordRisk(text: string): "self_harm" | "none" {
+  const t = text.normalize("NFC").toLowerCase().replace(/[’`]/g, "'");
+  const hit = LATIN.some((re) => re.test(t)) || NATIVE.some((s) => t.includes(s));
+  return hit ? "self_harm" : "none";
+}
+
+const rank = (r: Risk) => RISKS.indexOf(r);
+
+// classifierRisk is null when the classifier call failed or returned junk.
+export function finalRisk(text: string, classifierRisk: Risk | null): Risk {
+  const floor = keywordRisk(text);
+  if (classifierRisk === null) return floor;
+  return rank(floor) > rank(classifierRisk) ? floor : classifierRisk;
+}
+
+// supportMode is sticky: it stays on until the user taps "continue" in the crisis card.
+export function modeFor(risk: Risk, supportMode: boolean): Mode {
+  if (risk === "self_harm" || supportMode) return "support";
+  if (risk === "harm_others") return "deescalate";
+  if (risk === "distress") return "checkin";
+  return "persona";
+}
