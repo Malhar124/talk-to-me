@@ -7,6 +7,7 @@ import { LANGUAGES, PersonaSchema, VOICES, type Persona } from "@/lib/schemas";
 import { deletePersona, savePersona, usePersonas } from "@/lib/storage";
 import { TEMPLATES, newPersona } from "@/lib/templates";
 import { BackIcon } from "./icons";
+import { NotFound } from "./NotFound";
 
 export function PersonaForm() {
   const { id } = useParams<{ id: string }>();
@@ -14,17 +15,7 @@ export function PersonaForm() {
   if (!personas) return null;
 
   const existing = personas.find((p) => p.id === id);
-  if (id !== "new" && !existing) {
-    return (
-      <main className="mx-auto max-w-md px-5 pt-16">
-        <h1 className="font-display text-3xl font-bold">Persona not found</h1>
-        <p className="mt-2 text-ink-soft">It may have been deleted, or it was made on another phone.</p>
-        <Link href="/" className="mt-6 inline-block font-semibold text-teal underline">
-          Go to your personas
-        </Link>
-      </main>
-    );
-  }
+  if (id !== "new" && !existing) return <NotFound />;
   return <Editor key={id} existing={existing} />;
 }
 
@@ -36,7 +27,10 @@ function Editor({ existing }: { existing?: Persona }) {
   const [draft, setDraft] = useState<Persona>(() => existing ?? newPersona());
   const [error, setError] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
-  const set = <K extends keyof Persona>(key: K, value: Persona[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const set = <K extends keyof Persona>(key: K, value: Persona[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setError("");
+  };
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -85,7 +79,10 @@ function Editor({ existing }: { existing?: Persona }) {
               <button
                 key={t.label}
                 type="button"
-                onClick={() => setDraft((d) => ({ ...d, ...t.fields }))}
+                onClick={() => {
+                  setDraft((d) => ({ ...d, ...t.fields }));
+                  setError("");
+                }}
                 className="h-11 rounded-full border-2 border-line bg-white px-4 font-semibold transition-colors duration-100 active:bg-sage"
               >
                 {t.label}
@@ -140,7 +137,7 @@ function Editor({ existing }: { existing?: Persona }) {
             rows={3}
             onChange={(e) => set("personality", e.target.value)}
             placeholder="Impatient, never says thank you, but listens to facts."
-            className={field}
+            className={`${field} field-sizing-content`}
           />
         </div>
 
@@ -155,7 +152,7 @@ function Editor({ existing }: { existing?: Persona }) {
             rows={2}
             onChange={(e) => set("speakingStyle", e.target.value)}
             placeholder="Short sentences. Mixes Hindi and English."
-            className={field}
+            className={`${field} field-sizing-content`}
           />
         </div>
 
@@ -170,7 +167,7 @@ function Editor({ existing }: { existing?: Persona }) {
             rows={3}
             onChange={(e) => set("background", e.target.value)}
             placeholder="What is going on between you, and what they care about."
-            className={field}
+            className={`${field} field-sizing-content`}
           />
         </div>
 
