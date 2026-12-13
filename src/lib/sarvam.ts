@@ -17,7 +17,7 @@ export class SarvamError extends Error {
   }
 }
 
-async function call(path: string, init: RequestInit): Promise<unknown> {
+async function call(path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new SarvamError("CONFIG_ERROR");
   let res: Response;
@@ -25,7 +25,7 @@ async function call(path: string, init: RequestInit): Promise<unknown> {
     res = await fetch(BASE + path, {
       ...init,
       headers: { ...init.headers, "api-subscription-key": key },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new SarvamError("UPSTREAM_ERROR");
@@ -52,7 +52,12 @@ export async function transcribe(audio: Blob, filename: string) {
 }
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
-export type ChatOptions = { maxTokens: number; temperature: number; jsonSchema?: Record<string, unknown> };
+export type ChatOptions = {
+  maxTokens: number;
+  temperature: number;
+  jsonSchema?: Record<string, unknown>;
+  timeoutMs?: number;
+};
 export type ChatFn = (messages: ChatMessage[], opts: ChatOptions) => Promise<string>;
 
 const ChatResponse = z.object({
@@ -74,7 +79,7 @@ export const chat: ChatFn = async (messages, opts) => {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
+  }, opts.timeoutMs);
   const content = ChatResponse.safeParse(raw).data?.choices[0].message.content;
   if (!content) throw new SarvamError("UPSTREAM_ERROR");
   return content;

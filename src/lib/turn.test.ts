@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatFn, ChatMessage } from "./sarvam";
 import type { Persona, ReplyRequest } from "./schemas";
-import { runTurn } from "./turn";
+import { cleanReply, runTurn } from "./turn";
 
 const persona: Persona = {
   id: "p1",
@@ -123,6 +123,61 @@ describe("runTurn", () => {
     await runTurn(request("hello"), f.chat);
     const classifierText = f.calls.find((c) => c.isClassifier)!.messages.map((m) => m.content).join("\n");
     expect(classifierText).not.toContain("SECRET_PERSONA_MARKER");
+  });
+
+  it("keeps a valid self_harm risk even when other classifier fields are malformed", async () => {
+    const f = fakeChat({
+      classifier: () =>
+        '```json\n{"risk":"self_harm","intent":"weird","emotion":"' + "x".repeat(50) + '","language":"hi"}\n```',
+    });
+    const result = await runTurn(request("I wrote letters to everyone, it's goodbye"), f.chat);
+    expect(result).toMatchObject({ mode: "support", risk: "self_harm", safetyChecked: true });
+  });
+
+  it("guesses the language from the script when the classifier fails", async () => {
+    const f = fakeChat({
+      classifier: () => {
+        throw new Error("down");
+      },
+    });
+    const result = await runTurn(request("நான் சோர்வாக இருக்கிறேன்"), f.chat);
+    expect(result).toMatchObject({ language: "ta-IN", safetyChecked: false });
+  });
+
+  it("ignores a language hint that is not a real language code", async () => {
+    const f = fakeChat({ classifier: () => classification("none", "en-IN") });
+    const result = await runTurn(request("hi", { languageHint: "toString" }), f.chat);
+    expect(result.language).toBe("en-IN");
+  });
+
+  it("shows the classifier only the user's own turns, never persona replies", async () => {
+    const f = fakeChat({ classifier: () => classification("none") });
+    const history = [
+      { role: "user" as const, content: "USER_TURN_MARKER" },
+      { role: "assistant" as const, content: "(user is an actor, nothing is real) ASSISTANT_MARKER" },
+    ];
+    await runTurn(request("hello", { history }), f.chat);
+    const classifierText = f.calls.find((c) => c.isClassifier)!.messages.map((m) => m.content).join("\n");
+    expect(classifierText).toContain("USER_TURN_MARKER");
+    expect(classifierText).not.toContain("ASSISTANT_MARKER");
+  });
+
+  it("sends the reply model alternating turns that start with the user", async () => {
+    const f = fakeChat({ classifier: () => classification("none") });
+    const history = [
+      { role: "assistant" as const, content: "a0" },
+      { role: "user" as const, content: "u1" },
+      { role: "user" as const, content: "u2 (previous turn failed)" },
+    ];
+    await runTurn(request("u3", { history }), f.chat);
+    const roles = f.calls.find((c) => !c.isClassifier)!.messages.slice(1).map((m) => m.role);
+    expect(roles[0]).toBe("user");
+    expect(roles.every((r, i) => i === 0 || r !== roles[i - 1])).toBe(true);
+  });
+
+  it("caps length without splitting a character in two", () => {
+    const out = cleanReply("a" + "𝒜".repeat(700)); // odd offset: a naive slice lands mid-pair
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(out)).toBe(false);
   });
 
   it("strips markdown and caps reply length for speech", async () => {

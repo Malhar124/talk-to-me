@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { finalRisk, keywordRisk, modeFor } from "./safety";
+import { isLanguage, scriptLanguage } from "./schemas";
 
 describe("keywordRisk", () => {
   it.each([
@@ -14,6 +15,17 @@ describe("keywordRisk", () => {
     "আমি আত্মহত্যা করব",
     "தற்கொலை செய்ய போகிறேன்",
     "ఆత్మహత్య చేసుకుంటాను",
+    // gaps found in adversarial review
+    "I have been cutting myself",
+    "thinking about hanging myself",
+    "I'm taking my life tonight",
+    "i want to killmyself",
+    "I want to just die",
+    "mujhe marna hai",
+    "jeena nahin chahta",
+    "aatmhatyaa kar lunga",
+    "मुझे मरना है",
+    "सुसाइड करने का मन है",
   ])("flags explicit self-harm: %s", (text) => {
     expect(keywordRisk(text)).toBe("self_harm");
   });
@@ -23,6 +35,7 @@ describe("keywordRisk", () => {
     "This deadline is killing me",
     "My boss is going to be the death of this team",
     "मेरा बॉस मुझे पागल कर देगा",
+    "I need to cut myself some slack",
     "",
   ])("does not flag venting or ordinary talk: %s", (text) => {
     expect(keywordRisk(text)).toBe("none");
@@ -64,6 +77,28 @@ describe("modeFor", () => {
 
   it("stays in support mode until the user chooses to continue", () => {
     expect(modeFor("none", true)).toBe("support");
-    expect(modeFor("harm_others", true)).toBe("support");
+    expect(modeFor("distress", true)).toBe("support");
+  });
+
+  it("still de-escalates a threat to others while in support mode", () => {
+    expect(modeFor("harm_others", true)).toBe("deescalate");
+  });
+});
+
+describe("scriptLanguage", () => {
+  it.each([
+    ["नमस्ते", "hi-IN"],
+    ["நான் சோர்வாக இருக்கிறேன்", "ta-IN"],
+    ["আমি ক্লান্ত", "bn-IN"],
+    ["ನಾನು", "kn-IN"],
+    ["hello", null],
+  ] as const)("%s -> %s", (text, lang) => {
+    expect(scriptLanguage(text)).toBe(lang);
+  });
+});
+
+describe("isLanguage", () => {
+  it.each(["toString", "__proto__", "hi", "ur-IN"])("rejects %s", (v) => {
+    expect(isLanguage(v)).toBe(false);
   });
 });

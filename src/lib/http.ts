@@ -8,15 +8,20 @@ export function apiError(status: number, code: string, message: string) {
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
 
-// shortcut: in-memory, per server instance. Move to a shared store (e.g. Redis) before a wider launch.
+// shortcut: in-memory, per server instance, keyed on the platform-set x-forwarded-for.
+// Spend is capped anyway by prepaid Sarvam credits. Move to a shared store before a wider launch.
 const hits = new Map<string, { count: number; resetAt: number }>();
 const LIMIT = 40;
 const WINDOW_MS = 60_000;
+const MAX_TRACKED = 10_000;
 
 function rateLimited(ip: string, now = Date.now()) {
   const entry = hits.get(ip);
   if (!entry || entry.resetAt <= now) {
-    if (hits.size > 10_000) hits.clear(); // bound memory
+    if (hits.size >= MAX_TRACKED) {
+      for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
+      if (hits.size >= MAX_TRACKED) return true; // flooded with fresh IPs: fail closed, never reset
+    }
     hits.set(ip, { count: 1, resetAt: now + WINDOW_MS });
     return false;
   }
@@ -40,9 +45,32 @@ export function guard(req: Request): Response | null {
   return null;
 }
 
+// Fast reject from the header. Bodies without a usable header are capped while reading.
 export function tooLarge(req: Request, maxBytes: number) {
   const length = Number(req.headers.get("content-length") ?? 0);
-  return length > maxBytes;
+  return !Number.isFinite(length) || length > maxBytes;
+}
+
+// Reads a JSON body but stops at maxBytes, whatever Content-Length claims.
+export async function readJson(req: Request, maxBytes: number): Promise<{ body: unknown } | { error: Response }> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return { error: apiError(413, "TOO_LARGE", "Request is too large.") };
+    }
+    chunks.push(value);
+  }
+  try {
+    return { body: JSON.parse(new TextDecoder().decode(Buffer.concat(chunks))) };
+  } catch {
+    return { error: apiError(400, "INVALID_INPUT", "Body must be JSON.") };
+  }
 }
 
 export function fromError(err: unknown) {

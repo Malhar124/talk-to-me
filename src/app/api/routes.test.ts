@@ -80,6 +80,24 @@ describe("POST /api/replies", () => {
     expect((await res.json()).error.code).toBe("INVALID_INPUT");
   });
 
+  it("caps a streamed body that has no Content-Length", async () => {
+    const big = new TextEncoder().encode(JSON.stringify({ text: "x".repeat(70 * 1024) }));
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(big);
+        c.close();
+      },
+    });
+    const req = new Request("http://localhost/api/replies", {
+      method: "POST",
+      body: stream,
+      headers: { "x-access-code": CODE, "x-forwarded-for": "10.7.7.7" },
+      duplex: "half",
+    } as RequestInit);
+    const res = await replies.POST(req);
+    expect(res.status).toBe(413);
+  });
+
   it("rejects malformed JSON", async () => {
     const res = await replies.POST(post("/api/replies", "{oops"));
     expect(res.status).toBe(400);

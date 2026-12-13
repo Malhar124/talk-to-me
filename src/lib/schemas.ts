@@ -17,7 +17,24 @@ export const LANGUAGES = {
 } as const;
 export type Language = keyof typeof LANGUAGES;
 const LANGUAGE_CODES = Object.keys(LANGUAGES) as [Language, ...Language[]];
-export const isLanguage = (v: unknown): v is Language => typeof v === "string" && v in LANGUAGES;
+export const isLanguage = (v: unknown): v is Language => typeof v === "string" && Object.hasOwn(LANGUAGES, v);
+
+// Fallback when no model told us the language: the Unicode block of the first Indic letter.
+// Devanagari maps to Hindi (Marathi shares the script).
+const SCRIPTS: [RegExp, Language][] = [
+  [/[ऀ-ॿ]/, "hi-IN"],
+  [/[ঀ-৿]/, "bn-IN"],
+  [/[਀-੿]/, "pa-IN"],
+  [/[઀-૿]/, "gu-IN"],
+  [/[଀-୿]/, "od-IN"],
+  [/[஀-௿]/, "ta-IN"],
+  [/[ఀ-౿]/, "te-IN"],
+  [/[ಀ-೿]/, "kn-IN"],
+  [/[ഀ-ൿ]/, "ml-IN"],
+];
+export function scriptLanguage(text: string): Language | null {
+  return SCRIPTS.find(([re]) => re.test(text))?.[1] ?? null;
+}
 
 // bulbul:v3 speakers (docs.sarvam.ai/api-reference/text-to-speech/convert). A curated subset.
 export const VOICES = {

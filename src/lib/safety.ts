@@ -10,23 +10,23 @@ export type Mode = "persona" | "checkin" | "support" | "deescalate";
 // shortcut: non-Hindi scripts cover only the word for "suicide"; the classifier covers
 // other phrasings. Add phrases per language after native-speaker review.
 const LATIN = [
-  /\bkill(?:ing)?\s+my\s*self\b/,
+  /\bkill(?:ing)?\s*my\s*self\b/,
   /\bsuicid(?:e|al)\b/,
   /\bend(?:ing)?\s+(?:my\s+(?:own\s+)?life|it\s+all)\b/,
-  /\b(?:wants?\s+to|wanna)\s+die\b/,
+  /\b(?:wants?\s+to|wanna)\s+(?:just\s+)?die\b/,
   /\b(?:don'?t|do\s+not)\s+want\s+to\s+(?:live|be\s+alive)\b/,
   /\bno\s+reason\s+to\s+live\b/,
   /\bbetter\s+off\s+dead\b/,
-  /\btake\s+my\s+(?:own\s+)?life\b/,
-  /\b(?:hurt|harm|cut)(?:ing)?\s+my\s*self\b/,
+  /\btak(?:e|ing)\s+my\s+(?:own\s+)?life\b/,
+  /\b(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?)\s+my\s*self\b(?!\s+(?:some\s+)?slack)/,
   /\bself[-\s]?harm/,
-  /\bhang\s+my\s*self\b/,
+  /\bhang(?:ing)?\s+my\s*self\b/,
   // Hinglish (romanized Hindi)
   /\bkhud\s*k?h?ushi\b/,
-  /\baa?tma?hatya\b/,
-  /\bmarna\s+chaht/,
+  /\baa?tma?hatyaa?\b/,
+  /\bmarna\s+(?:hai|chaht)/,
   /\bmar\s+jaa?n[ae]\s+(?:ka\s+mann?|chaht)/,
-  /\bjee?na\s+nahi\s+chaht/,
+  /\bjee?na\s+(?:nahi|nahin|nhi)\s+(?:hai|chaht)/,
   /\bkhud\s+ko\s+maa?r\s+d/,
   /\bjaan\s+de\s+d(?:u|oo)n/,
 ];
@@ -37,7 +37,9 @@ const NATIVE = [
   "खुदकुशी",
   "ख़ुदकुशी",
   "मरना चाहत",
-  "जीना नहीं चाहत",
+  "मरना है", // also matches "नहीं मरना है"; a false alarm here is the cheap side
+  "जीना नहीं",
+  "सुसाइड", // spoken English "suicide" transcribed in Devanagari
   "खुद को मार",
   "जान दे दू",
   "आत्मघात",
@@ -70,9 +72,11 @@ export function finalRisk(text: string, classifierRisk: Risk | null): Risk {
 }
 
 // supportMode is sticky: it stays on until the user taps "continue" in the crisis card.
+// A threat to someone else still gets the de-escalation reply inside support mode.
 export function modeFor(risk: Risk, supportMode: boolean): Mode {
-  if (risk === "self_harm" || supportMode) return "support";
+  if (risk === "self_harm") return "support";
   if (risk === "harm_others") return "deescalate";
+  if (supportMode) return "support";
   if (risk === "distress") return "checkin";
   return "persona";
 }
