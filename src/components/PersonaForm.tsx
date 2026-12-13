@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { LANGUAGES, PersonaSchema, VOICES, type Persona } from "@/lib/schemas";
 import { deletePersona, savePersona, usePersonas } from "@/lib/storage";
 import { TEMPLATES, newPersona } from "@/lib/templates";
+import { Avatar } from "./Avatar";
 import { BackIcon } from "./icons";
 import { NotFound } from "./NotFound";
 
@@ -67,6 +68,9 @@ function Editor({ existing }: { existing?: Persona }) {
           <BackIcon />
         </Link>
         <h1 className="font-display text-2xl font-bold">{existing ? `Edit ${existing.name}` : "New persona"}</h1>
+        <div className="ml-auto">
+          <Avatar persona={draft} size={64} state="idle" />
+        </div>
       </header>
 
       {!existing && (
@@ -122,8 +126,12 @@ function Editor({ existing }: { existing?: Persona }) {
             onChange={(e) => set("relationship", e.target.value)}
             placeholder="boss, mother, ex, landlord"
             enterKeyHint="next"
+            aria-describedby="relationship-hint"
             className={field}
           />
+          <p id="relationship-hint" className="mt-1 text-ink-soft">
+            Their picture follows this, the name and the voice.
+          </p>
         </div>
 
         <div>

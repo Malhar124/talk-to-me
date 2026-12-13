@@ -44,30 +44,72 @@ button,
   outline-offset: 2px;
 }
 
-/* Avatar motion: breathing at rest, a pulse while the persona speaks. */
+/* Avatar motion: blinks at rest, tilts the head to listen, looks up to think, moves the mouth to talk.
+   Head turns pivot on the neck at (60, 80) in the drawing's own units. */
 @keyframes breathe {
   50% {
-    transform: scale(1.04);
+    transform: scale(1.03);
+  }
+}
+@keyframes blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
   }
 }
 @keyframes talk {
-  25% {
-    transform: scale(1.08, 0.94);
+  from {
+    transform: scaleY(0.3);
   }
-  75% {
-    transform: scale(0.96, 1.05);
+  to {
+    transform: scaleY(1);
   }
 }
-.avatar-idle {
+.av-idle {
   animation: breathe 4s ease-in-out infinite;
 }
-.avatar-speaking {
-  animation: talk 0.42s ease-in-out infinite;
+.av-head,
+.av-gaze {
+  transform-origin: 60px 80px;
+  transition: transform 300ms ease-out;
+}
+.av-blink,
+.av-talk {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.av-blink {
+  animation: blink 4.5s infinite;
+}
+.av-still .av-blink {
+  animation: none;
+}
+.av-talk {
+  animation: talk 0.18s ease-in-out infinite alternate;
+}
+.av-listening .av-head {
+  transform: rotate(-5deg);
+}
+.av-thinking .av-head {
+  transform: rotate(4deg);
+}
+.av-thinking .av-gaze {
+  transform: translate(2px, -2.5px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .avatar-idle,
-  .avatar-speaking {
+  .av-idle,
+  .av-blink,
+  .av-talk {
     animation: none;
   }
+  .av-head,
+  .av-gaze {
+    transition: none;
+  }
 }
+

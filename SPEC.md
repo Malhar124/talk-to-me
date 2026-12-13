@@ -24,6 +24,9 @@ The app never contacts other people or authorities.
 
 1. A tester can create, edit, and delete personas. Fields: name, relationship, personality,
    speaking style, background, language (auto or fixed), voice, pace, pitch.
+1a. Each persona shows one of 12 fixed illustrated characters (elder, parent, work, peer; woman or
+   man). The relationship picks the group, then the name; gender comes from words, else the voice.
+   The pick is stable per persona and needs no stored field (`src/lib/characters.ts`).
 2. A tester can speak (tap to start, tap to stop, max 30 s) or type a message.
 3. The reply comes back as text and as speech in the reply language.
 4. English and the 10 Indian languages that Sarvam TTS supports work end to end. Speech input
