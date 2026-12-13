@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { finalRisk, keywordRisk, modeFor } from "./safety";
 import { isLanguage, scriptLanguage } from "./schemas";
+import { offlineSupportReply } from "./prompts";
 
 describe("keywordRisk", () => {
   it.each([
@@ -100,5 +101,21 @@ describe("scriptLanguage", () => {
 describe("isLanguage", () => {
   it.each(["toString", "__proto__", "hi", "ur-IN"])("rejects %s", (v) => {
     expect(isLanguage(v)).toBe(false);
+  });
+});
+
+describe("offlineSupportReply", () => {
+  it("gives the helpline in Hindi when a failed request contained Hindi self-harm words", () => {
+    const reply = offlineSupportReply("मुझे मरना है");
+    expect(reply).toContain("14416");
+    expect(scriptLanguage(reply!)).toBe("hi-IN");
+  });
+
+  it("gives the helpline in English otherwise", () => {
+    expect(offlineSupportReply("I want to kill myself")).toMatch(/Tele-MANAS on 14416/);
+  });
+
+  it("stays silent for ordinary venting", () => {
+    expect(offlineSupportReply("my boss is the worst, I could kill him")).toBeNull();
   });
 });

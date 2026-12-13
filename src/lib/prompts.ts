@@ -1,6 +1,6 @@
-import type { Mode } from "./safety";
+import { keywordRisk, type Mode } from "./safety";
 import type { ChatMessage } from "./sarvam";
-import { INTENTS, LANGUAGES, type Language, type Message, type Persona } from "./schemas";
+import { INTENTS, LANGUAGES, scriptLanguage, type Language, type Message, type Persona } from "./schemas";
 
 // Verified 2026-12-13: https://telemanas.mohfw.gov.in (national tele mental health helpline, 24x7).
 export const HELPLINE = "14416";
@@ -134,4 +134,11 @@ export function fallbackReply(mode: "support" | "deescalate", language: Language
   return hindi
     ? `मैं समझ सकता हूँ कि आप बहुत गुस्से में हैं। कुछ भी करने से पहले थोड़ा रुकिए। किसी भरोसेमंद व्यक्ति से बात करें, या टेली-मानस को ${HELPLINE} पर कॉल करें।`
     : `I can hear how angry you are. Please pause and step away before doing anything. Talk to someone you trust, or call Tele-MANAS on ${HELPLINE}.`;
+}
+
+// Runs in the browser when the reply request itself fails (offline, rate limit, server down):
+// explicit self-harm words must still get the helpline.
+export function offlineSupportReply(text: string): string | null {
+  if (keywordRisk(text) !== "self_harm") return null;
+  return fallbackReply("support", scriptLanguage(text) === "hi-IN" ? "hi-IN" : "en-IN");
 }
