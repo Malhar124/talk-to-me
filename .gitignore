@@ -42,3 +42,6 @@ next-env.d.ts
 
 # example env file is safe to commit
 !.env.example
+
+# browser-check screenshots, logs and harness
+/.playwright-mcp/

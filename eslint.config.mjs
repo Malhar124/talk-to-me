@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local browser-check output (git-ignored), not app code.
+    ".playwright-mcp/**",
   ]),
 ]);
 
