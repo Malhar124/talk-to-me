@@ -1,0 +1,104 @@
+// Thin Sarvam REST client. Server only: it reads SARVAM_API_KEY.
+// Endpoints and fields verified 2026-12-13 against https://docs.sarvam.ai/api-reference/llms.txt
+import { z } from "zod";
+import type { Language, Voice } from "./schemas";
+
+const BASE = "https://api.sarvam.ai";
+const TIMEOUT_MS = 25_000;
+
+export type SarvamErrorCode = "CREDITS_EXHAUSTED" | "RATE_LIMITED" | "UPSTREAM_ERROR" | "CONFIG_ERROR";
+
+export class SarvamError extends Error {
+  constructor(
+    public code: SarvamErrorCode,
+    public status?: number,
+  ) {
+    super(`Sarvam ${code}${status ? ` (${status})` : ""}`);
+  }
+}
+
+async function call(path: string, init: RequestInit): Promise<unknown> {
+  const key = process.env.SARVAM_API_KEY;
+  if (!key) throw new SarvamError("CONFIG_ERROR");
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      ...init,
+      headers: { ...init.headers, "api-subscription-key": key },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new SarvamError("UPSTREAM_ERROR");
+  }
+  // 402 = insufficient_quota_error, 429 = rate limit (docs: pricing#rate-limits).
+  if (res.status === 402) throw new SarvamError("CREDITS_EXHAUSTED", 402);
+  if (res.status === 429) throw new SarvamError("RATE_LIMITED", 429);
+  if (!res.ok) throw new SarvamError("UPSTREAM_ERROR", res.status);
+  return res.json();
+}
+
+const SttResponse = z.object({ transcript: z.string(), language_code: z.string().nullable() });
+
+// POST /speech-to-text, model saaras:v4 auto-detects the language. REST limit: 30 s of audio.
+export async function transcribe(audio: Blob, filename: string) {
+  const form = new FormData();
+  form.append("file", audio, filename);
+  form.append("model", "saaras:v4");
+  form.append("mode", "transcribe");
+  form.append("language_code", "unknown");
+  const parsed = SttResponse.safeParse(await call("/speech-to-text", { method: "POST", body: form }));
+  if (!parsed.success) throw new SarvamError("UPSTREAM_ERROR");
+  return { text: parsed.data.transcript.trim(), languageCode: parsed.data.language_code };
+}
+
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ChatOptions = { maxTokens: number; temperature: number; jsonSchema?: Record<string, unknown> };
+export type ChatFn = (messages: ChatMessage[], opts: ChatOptions) => Promise<string>;
+
+const ChatResponse = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
+});
+
+// POST /v2/chat/completions. sarvam-105b-conversations: tuned for voice, reasoning always off.
+export const chat: ChatFn = async (messages, opts) => {
+  const body = {
+    model: "sarvam-105b-conversations",
+    messages,
+    max_tokens: opts.maxTokens,
+    temperature: opts.temperature,
+    ...(opts.jsonSchema && {
+      response_format: { type: "json_schema", json_schema: { name: "result", schema: opts.jsonSchema, strict: true } },
+    }),
+  };
+  const raw = await call("/v2/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const content = ChatResponse.safeParse(raw).data?.choices[0].message.content;
+  if (!content) throw new SarvamError("UPSTREAM_ERROR");
+  return content;
+};
+
+const TtsResponse = z.object({ audios: z.array(z.string()).min(1) });
+
+// POST /text-to-speech, model bulbul:v3. Returns MP3 bytes.
+export async function speak(input: { text: string; language: Language; voice: Voice; pace: number; pitch: number }) {
+  const raw = await call("/text-to-speech", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: input.text,
+      language_code: input.language,
+      speaker: input.voice,
+      pace: input.pace,
+      pitch: input.pitch,
+      model: "bulbul:v3",
+      output_audio_codec: "mp3",
+    }),
+  });
+  const parsed = TtsResponse.safeParse(raw);
+  if (!parsed.success) throw new SarvamError("UPSTREAM_ERROR");
+  // Decode each chunk on its own; MP3 frames concatenate cleanly.
+  return Buffer.concat(parsed.data.audios.map((a) => Buffer.from(a, "base64")));
+}
