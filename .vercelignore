@@ -1,0 +1,4 @@
+# The CLI uploads git-ignored files too, so list what must stay local.
+.env*
+/.playwright-mcp/
+*.tsbuildinfo
